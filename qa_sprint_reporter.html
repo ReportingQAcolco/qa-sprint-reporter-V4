@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>QA Sprint Reporter</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #141720;
+    --surface2: #1c2030;
+    --border: #2a2f42;
+    --accent: #5b8dfa;
+    --accent2: #38e5b0;
+    --accent3: #f5a623;
+    --danger: #f05a5a;
+    --text: #e8ecf4;
+    --muted: #7880a0;
+    --font-head: 'Syne', sans-serif;
+    --font-mono: 'DM Mono', monospace;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-head);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* HEADER */
+  .header {
+    padding: 28px 36px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .header-badge {
+    background: var(--accent);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    padding: 4px 10px;
+    border-radius: 4px;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .header h1 span { color: var(--accent2); }
+
+  /* MAIN LAYOUT */
+  .main { padding: 28px 36px; max-width: 1100px; margin: 0 auto; }
+
+  /* STEP CARDS */
+  .steps { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 28px; }
+  @media (max-width: 700px) { .steps { grid-template-columns: 1fr; } }
+
+  .step-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+  .step-card::before {
+    content: attr(data-step);
+    position: absolute;
+    top: -10px; right: 14px;
+    font-size: 72px;
+    font-weight: 800;
+    color: var(--border);
+    line-height: 1;
+    user-select: none;
+  }
+  .step-card h3 {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--accent);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+  .step-card p {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.6;
+    font-family: var(--font-mono);
+  }
+
+  /* UPLOAD ZONE */
+  .upload-section { margin-bottom: 28px; }
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 40px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+    background: var(--surface);
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: rgba(91,141,250,0.05);
+  }
+  .upload-zone .icon {
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  .upload-zone h2 {
+    font-size: 16px;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .upload-zone p {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+  .upload-zone input[type=file] { display: none; }
+
+  /* URL INPUT */
+  .url-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .url-row input {
+    flex: 1;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .url-row input:focus { border-color: var(--accent); }
+  .url-row input::placeholder { color: var(--muted); }
+
+  /* BUTTONS */
+  .btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 20px;
+    font-family: var(--font-head);
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    transition: opacity 0.15s, transform 0.1s;
+    white-space: nowrap;
+  }
+  .btn:hover { opacity: 0.88; }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn.secondary {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .btn.green { background: var(--accent2); color: #0d0f14; }
+
+  /* FILE LOADED STATE */
+  .file-loaded {
+    background: rgba(56,229,176,0.07);
+    border: 1px solid rgba(56,229,176,0.3);
+    border-radius: 10px;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .file-loaded .icon { font-size: 22px; }
+  .file-loaded .info { flex: 1; }
+  .file-loaded .info strong { font-size: 14px; display: block; }
+  .file-loaded .info span { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+
+  /* SHEET SELECTOR */
+  .sheet-selector {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 18px;
+    flex-wrap: wrap;
+  }
+  .sheet-selector label { font-size: 13px; color: var(--muted); font-family: var(--font-mono); }
+  .sheet-selector select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  /* DATA PREVIEW */
+  .preview-section { margin-bottom: 24px; }
+  .section-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .table-wrap {
+    overflow-x: auto;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    max-height: 240px;
+    overflow-y: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+  thead th {
+    background: var(--surface2);
+    color: var(--accent);
+    padding: 10px 14px;
+    text-align: left;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+  }
+  tbody tr { border-bottom: 1px solid rgba(42,47,66,0.5); }
+  tbody tr:hover { background: rgba(91,141,250,0.04); }
+  tbody td { padding: 8px 14px; color: var(--muted); white-space: nowrap; }
+  tbody td:first-child { color: var(--text); }
+
+  /* REPORT CONFIG */
+  .report-config {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 22px;
+    margin-bottom: 24px;
+  }
+  .report-config h3 {
+    font-size: 14px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--text);
+  }
+  .config-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  @media (max-width: 600px) { .config-grid { grid-template-columns: 1fr; } }
+  .config-item label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .config-item select, .config-item input[type=text] {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    outline: none;
+  }
+  .config-item select:focus, .config-item input:focus { border-color: var(--accent); }
+
+  /* CHECKBOXES */
+  .checks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+  .check-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 14px;
+    cursor: pointer;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    transition: border-color 0.15s, background 0.15s;
+    user-select: none;
+  }
+  .check-pill input { display: none; }
+  .check-pill.active {
+    border-color: var(--accent2);
+    background: rgba(56,229,176,0.08);
+    color: var(--accent2);
+  }
+
+  /* GENERATE BUTTON */
+  .generate-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  /* REPORT OUTPUT */
+  .report-output {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .report-header {
+    background: var(--surface2);
+    padding: 16px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+  .report-header h3 { font-size: 14px; font-weight: 700; }
+  .report-body {
+    padding: 24px 26px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text);
+    min-height: 120px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .report-body .placeholder {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  /* TYPING CURSOR */
+  .cursor {
+    display: inline-block;
+    width: 2px;
+    height: 14px;
+    background: var(--accent2);
+    vertical-align: middle;
+    animation: blink 0.8s step-end infinite;
+    margin-left: 2px;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* LOADING */
+  .loading-bar {
+    height: 3px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    width: 0%;
+    transition: width 0.4s ease;
+    border-radius: 2px;
+  }
+
+  /* STATUS PILLS */
+  .status-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  .pill {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-family: var(--font-mono);
+  }
+  .pill.blue { background: rgba(91,141,250,0.15); color: var(--accent); }
+  .pill.green { background: rgba(56,229,176,0.15); color: var(--accent2); }
+  .pill.orange { background: rgba(245,166,35,0.15); color: var(--accent3); }
+  .pill.red { background: rgba(240,90,90,0.15); color: var(--danger); }
+
+  /* REPORT SECTIONS */
+  .report-body h2 {
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 700;
+    margin: 20px 0 8px;
+    letter-spacing: 0.5px;
+  }
+  .report-body h3 {
+    color: var(--accent2);
+    font-size: 13px;
+    font-weight: 600;
+    margin: 14px 0 6px;
+  }
+  .report-body strong { color: var(--accent3); font-weight: 600; }
+  .report-body em { color: var(--muted); font-style: normal; }
+  .report-body hr {
+    border: none;
+    border-top: 1px solid var(--border);
+    margin: 16px 0;
+  }
+  .report-body ul { padding-left: 18px; }
+  .report-body li { margin: 4px 0; }
+
+  /* COPY BUTTON */
+  .copy-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-family: var(--font-mono);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s;
+  }
+  .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* HIDDEN */
+  .hidden { display: none !important; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-badge">QA</div>
+  <h1>Sprint <span>Reporter</span></h1>
+  <div style="margin-left:auto;font-size:12px;color:var(--muted);font-family:var(--font-mono);">Powered by Claude</div>
+</div>
+
+<div class="main">
+
+  <!-- INSTRUCCIONES -->
+  <div class="steps">
+    <div class="step-card" data-step="1">
+      <h3>Paso 1 — Obtener URL de OneDrive</h3>
+      <p>En OneDrive → click derecho en el archivo → "Compartir" → "Copiar vínculo". Luego reemplaza <code>1drv.ms</code> por el link directo de descarga añadiendo <code>?download=1</code> al final.</p>
+    </div>
+    <div class="step-card" data-step="2">
+      <h3>Paso 2 — Cargar el archivo</h3>
+      <p>Pega la URL de descarga directa o sube el archivo manualmente. El sistema lee todas las hojas del Excel automáticamente.</p>
+    </div>
+    <div class="step-card" data-step="3">
+      <h3>Paso 3 — Configurar reporte</h3>
+      <p>Selecciona la hoja con los datos de sprint, elige el tipo de reporte y las secciones que necesitas incluir.</p>
+    </div>
+    <div class="step-card" data-step="4">
+      <h3>Paso 4 — Generar</h3>
+      <p>Claude analiza los datos y genera el reporte automáticamente. Puedes copiarlo o pedirle ajustes adicionales.</p>
+    </div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div class="upload-section">
+    <div class="section-label">Cargar Excel</div>
+
+    <div class="upload-zone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div class="icon">📊</div>
+      <h2>Arrastra tu Excel aquí o haz clic para seleccionar</h2>
+      <p>.xlsx · .xls · .csv — Máx 10 MB</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" onchange="handleFile(this.files[0])"/>
+    </div>
+
+    <div class="url-row">
+      <input type="text" id="urlInput" placeholder="O pega URL de descarga directa de OneDrive (termina en ?download=1)"/>
+      <button class="btn secondary" onclick="loadFromUrl()">Cargar URL</button>
+    </div>
+  </div>
+
+  <!-- FILE LOADED -->
+  <div class="file-loaded hidden" id="fileLoaded">
+    <div class="icon">✅</div>
+    <div class="info">
+      <strong id="fileName">archivo.xlsx</strong>
+      <span id="fileStats">0 filas · 0 columnas</span>
+    </div>
+    <button class="btn secondary" onclick="resetFile()" style="font-size:12px;padding:6px 14px;">Cambiar</button>
+  </div>
+
+  <!-- SHEET SELECTOR -->
+  <div class="sheet-selector hidden" id="sheetSelector">
+    <label>Hoja de datos:</label>
+    <select id="sheetSelect" onchange="loadSheet()"></select>
+  </div>
+
+  <!-- PREVIEW -->
+  <div class="preview-section hidden" id="previewSection">
+    <div class="section-label">Vista previa — primeras 5 filas</div>
+    <div class="status-row" id="statusRow"></div>
+    <div class="table-wrap">
+      <table id="previewTable"></table>
+    </div>
+  </div>
+
+  <!-- REPORT CONFIG -->
+  <div class="report-config hidden" id="reportConfig">
+    <h3>⚙️ Configurar reporte</h3>
+    <div class="config-grid">
+      <div class="config-item">
+        <label>Tipo de reporte</label>
+        <select id="reportType">
+          <option value="ejecutivo">Resumen ejecutivo del sprint</option>
+          <option value="calidad">Análisis de calidad (bugs/defectos)</option>
+          <option value="velocidad">Métricas de velocidad QA</option>
+          <option value="comparativo">Comparativo entre sprints</option>
+          <option value="riesgos">Identificación de riesgos</option>
+          <option value="completo">Reporte completo (todas las secciones)</option>
+        </select>
+      </div>
+      <div class="config-item">
+        <label>Sprint a analizar</label>
+        <input type="text" id="sprintFilter" placeholder="Ej: Sprint 12 (o 'todos')"/>
+      </div>
+    </div>
+
+    <div style="margin-top:16px;">
+      <div class="section-label">Incluir en el reporte</div>
+      <div class="checks" id="checksContainer">
+        <label class="check-pill active"><input type="checkbox" value="kpis" checked/> KPIs principales</label>
+        <label class="check-pill active"><input type="checkbox" value="bugs" checked/> Análisis de bugs</label>
+        <label class="check-pill active"><input type="checkbox" value="qa_performance" checked/> Desempeño por QA</label>
+        <label class="check-pill active"><input type="checkbox" value="tendencias" checked/> Tendencias</label>
+        <label class="check-pill"><input type="checkbox" value="recomendaciones"/> Recomendaciones</label>
+        <label class="check-pill"><input type="checkbox" value="alertas"/> Alertas y riesgos</label>
+      </div>
+    </div>
+  </div>
+
+  <!-- GENERATE -->
+  <div class="generate-row hidden" id="generateRow">
+    <button class="btn green" id="generateBtn" onclick="generateReport()">
+      ✦ Generar Reporte con Claude
+    </button>
+  </div>
+
+  <!-- LOADING BAR -->
+  <div id="loadingBar" class="hidden" style="margin-bottom:16px;">
+    <div style="font-size:11px;color:var(--muted);font-family:var(--font-mono);margin-bottom:6px;" id="loadingMsg">Analizando datos...</div>
+    <div style="background:var(--surface2);border-radius:3px;height:3px;">
+      <div class="loading-bar" id="progressBar"></div>
+    </div>
+  </div>
+
+  <!-- REPORT OUTPUT -->
+  <div class="report-output hidden" id="reportOutput">
+    <div class="report-header">
+      <h3 id="reportTitle">Reporte de Sprint</h3>
+      <button class="copy-btn" onclick="copyReport()">Copiar reporte</button>
+    </div>
+    <div class="report-body" id="reportBody">
+      <span class="placeholder">El reporte aparecerá aquí...</span>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let workbook = null;
+  let currentData = [];
+  let currentHeaders = [];
+  let rawText = '';
+
+  // Drag & Drop
+  const dz = document.getElementById('dropzone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+  dz.addEventListener('drop', e => {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  // Check pills toggle
+  document.querySelectorAll('.check-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+      const cb = pill.querySelector('input');
+      pill.classList.toggle('active', cb.checked);
+    });
+  });
+
+  function handleFile(file) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      try {
+        workbook = XLSX.read(e.target.result, { type: 'array' });
+        document.getElementById('fileName').textContent = file.name;
+        setupSheets();
+        showFileLoaded();
+      } catch(err) {
+        alert('Error al leer el archivo: ' + err.message);
+      }
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function loadFromUrl() {
+    const url = document.getElementById('urlInput').value.trim();
+    if (!url) return alert('Ingresa una URL válida');
+    fetch(url)
+      .then(r => r.arrayBuffer())
+      .then(buf => {
+        workbook = XLSX.read(buf, { type: 'array' });
+        document.getElementById('fileName').textContent = url.split('/').pop().split('?')[0] || 'archivo.xlsx';
+        setupSheets();
+        showFileLoaded();
+      })
+      .catch(() => alert('No se pudo descargar el archivo. Verifica que la URL sea de descarga directa y pública.'));
+  }
+
+  function setupSheets() {
+    const sel = document.getElementById('sheetSelect');
+    sel.innerHTML = '';
+    workbook.SheetNames.forEach(name => {
+      const opt = document.createElement('option');
+      opt.value = name;
+      opt.textContent = name;
+      sel.appendChild(opt);
+    });
+    loadSheet();
+  }
+
+  function loadSheet() {
+    const sheetName = document.getElementById('sheetSelect').value;
+    const ws = workbook.Sheets[sheetName];
+    const json = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+    if (json.length === 0) return;
+
+    currentHeaders = json[0].map(h => String(h));
+    currentData = json.slice(1).filter(row => row.some(c => c !== ''));
+
+    document.getElementById('fileStats').textContent =
+      `${currentData.length} filas · ${currentHeaders.length} columnas · Hoja: "${sheetName}"`;
+
+    renderPreview();
+    renderStatusPills();
+    show('previewSection');
+    show('reportConfig');
+    show('generateRow');
+  }
+
+  function renderPreview() {
+    const table = document.getElementById('previewTable');
+    const preview = currentData.slice(0, 5);
+    let html = '<thead><tr>' + currentHeaders.map(h => `<th>${h}</th>`).join('') + '</tr></thead>';
+    html += '<tbody>' + preview.map(row =>
+      '<tr>' + currentHeaders.map((_, i) => `<td>${row[i] ?? ''}</td>`).join('') + '</tr>'
+    ).join('') + '</tbody>';
+    table.innerHTML = html;
+  }
+
+  function renderStatusPills() {
+    const row = document.getElementById('statusRow');
+    row.innerHTML = `
+      <span class="pill blue">${currentData.length} registros</span>
+      <span class="pill green">${currentHeaders.length} columnas</span>
+      <span class="pill orange">${countUnique(0)} Jiras únicos</span>
+    `;
+  }
+
+  function countUnique(colIndex) {
+    return new Set(currentData.map(r => r[colIndex]).filter(v => v !== '')).size;
+  }
+
+  function showFileLoaded() {
+    hide('dropzone');
+    hide('url-row');
+    show('fileLoaded');
+    show('sheetSelector');
+  }
+
+  function resetFile() {
+    workbook = null; currentData = []; currentHeaders = [];
+    show('dropzone');
+    hide('fileLoaded');
+    hide('sheetSelector');
+    hide('previewSection');
+    hide('reportConfig');
+    hide('generateRow');
+    hide('reportOutput');
+    document.getElementById('fileInput').value = '';
+    document.getElementById('urlInput').value = '';
+  }
+
+  function buildDataSummary() {
+    // Convert data to readable text for Claude
+    const headers = currentHeaders.join(' | ');
+    const rows = currentData.slice(0, 200).map(r =>
+      currentHeaders.map((_, i) => String(r[i] ?? '')).join(' | ')
+    ).join('\n');
+    return `COLUMNAS:\n${headers}\n\nDATA (${Math.min(currentData.length, 200)} de ${currentData.length} filas):\n${rows}`;
+  }
+
+  function getCheckedSections() {
+    return Array.from(document.querySelectorAll('.check-pill input:checked')).map(cb => cb.value);
+  }
+
+  async function generateReport() {
+    if (!currentData.length) return alert('Primero carga un archivo Excel.');
+
+    const reportType = document.getElementById('reportType').value;
+    const sprintFilter = document.getElementById('sprintFilter').value.trim() || 'todos';
+    const sections = getCheckedSections();
+    const reportLabels = {
+      ejecutivo: 'Resumen ejecutivo del sprint',
+      calidad: 'Análisis de calidad',
+      velocidad: 'Métricas de velocidad QA',
+      comparativo: 'Comparativo entre sprints',
+      riesgos: 'Identificación de riesgos',
+      completo: 'Reporte completo'
+    };
+
+    document.getElementById('reportTitle').textContent = reportLabels[reportType] + ' — ' + sprintFilter;
+
+    show('loadingBar');
+    show('reportOutput');
+    hide('generateRow');
+    document.getElementById('generateBtn').disabled = true;
+
+    const body = document.getElementById('reportBody');
+    body.innerHTML = '<span class="placeholder">Analizando datos del Excel...</span>';
+
+    animateProgress(['Leyendo datos del Excel...', 'Calculando métricas...', 'Generando análisis con Claude...', 'Construyendo reporte...']);
+
+    const dataSummary = buildDataSummary();
+
+    const sectionInstructions = sections.length ? `\nSecciones a incluir obligatoriamente: ${sections.join(', ')}` : '';
+
+    const prompt = `Eres un experto en QA y gestión de sprints ágiles. Analiza los siguientes datos de un Excel de seguimiento de sprints QA y genera un reporte profesional.
+
+TIPO DE REPORTE: ${reportLabels[reportType]}
+SPRINT A ANALIZAR: ${sprintFilter}
+${sectionInstructions}
+
+${dataSummary}
+
+INSTRUCCIONES:
+- Analiza los datos con rigor. Calcula métricas reales a partir de los datos.
+- Usa ## para secciones principales y ### para subsecciones.
+- Destaca con **negritas** los números y hallazgos clave.
+- Si detectas anomalías o riesgos, menciónalos claramente.
+- Incluye al menos: KPIs del sprint, análisis de bugs/defectos, desempeño por QA si aplica, y conclusiones.
+- Si hay columnas que no corresponden a métricas QA típicas, interpreta su significado en contexto.
+- Sé específico con números reales del dataset, no inventes datos.
+- Cierra con 3 recomendaciones accionables.
+- Responde completamente en español.`;
+
+    try {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-20250514',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: prompt }]
+        })
+      });
+
+      const data = await response.json();
+      const text = data.content?.find(b => b.type === 'text')?.text || 'No se pudo generar el reporte.';
+
+      hide('loadingBar');
+      renderReport(text);
+      rawText = text;
+
+    } catch (err) {
+      hide('loadingBar');
+      body.innerHTML = `<span style="color:var(--danger)">Error al conectar con Claude: ${err.message}</span>`;
+    }
+
+    show('generateRow');
+    document.getElementById('generateBtn').disabled = false;
+  }
+
+  function renderReport(text) {
+    const body = document.getElementById('reportBody');
+    // Simple markdown to HTML
+    let html = text
+      .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+      .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*(.+?)\*/g, '<em>$1</em>')
+      .replace(/^---$/gm, '<hr/>')
+      .replace(/^- (.+)$/gm, '<li>$1</li>')
+      .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+      .replace(/\n\n/g, '\n');
+    body.innerHTML = html;
+  }
+
+  let progressInterval = null;
+  function animateProgress(messages) {
+    const bar = document.getElementById('progressBar');
+    const msg = document.getElementById('loadingMsg');
+    let step = 0;
+    bar.style.width = '10%';
+    if (progressInterval) clearInterval(progressInterval);
+    progressInterval = setInterval(() => {
+      step++;
+      if (step < messages.length) {
+        bar.style.width = (10 + step * 25) + '%';
+        msg.textContent = messages[step];
+      } else {
+        bar.style.width = '90%';
+        clearInterval(progressInterval);
+      }
+    }, 900);
+  }
+
+  function copyReport() {
+    const text = rawText || document.getElementById('reportBody').innerText;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = '✓ Copiado';
+      setTimeout(() => btn.textContent = 'Copiar reporte', 2000);
+    });
+  }
+
+  function show(id) { document.getElementById(id)?.classList.remove('hidden'); }
+  function hide(id) { document.getElementById(id)?.classList.add('hidden'); }
+</script>
+</body>
+</html>
